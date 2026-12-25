@@ -1,0 +1,7 @@
+private/
+node_modules/
+coverage/
+playwright-report/
+test-results/
+__pycache__/
+.DS_Store

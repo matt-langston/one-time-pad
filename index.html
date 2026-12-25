@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- The page may load its own files and nothing else. docs/security.md says what this stops and what it cannot. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>One-Time Pad</title>
+<meta name="description" content="Write and read secret messages with a one-time pad, a code proven to be unbreakable when its rules are followed. Works offline, saves nothing and sends nothing you type.">
+<!-- For the preview when someone posts a link. The app itself never loads these. -->
+<meta property="og:title" content="One-Time Pad">
+<meta property="og:description" content="Write and read secret messages with a one-time pad, a code proven to be unbreakable when its rules are followed. It works offline on a phone or computer, or with pencil and paper.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://matt-langston.github.io/one-time-pad/">
+<meta property="og:image" content="https://matt-langston.github.io/one-time-pad/docs/screenshot.png">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="One-Time Pad">
+<meta name="theme-color" content="#8a3b1c">
+</head>
+<body>
+<header><h1>One-Time Pad</h1>
+<nav aria-label="Main"><button data-view="write">Write</button><button data-view="read">Read</button><button data-view="help">Help</button></nav></header>
+<main>
+
+<div id="update" class="card" hidden><p>A new version is ready. Finish what you are doing first, because this clears the screen.</p><button id="updateNow">Update now</button></div>
+
+<section data-page="write">
+  <div id="writeSteps">
+    <div class="card">
+      <h2>1. Your message</h2>
+      <label for="message">Message</label>
+      <textarea id="message" rows="3" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+      <p id="messageBad" class="warn" role="alert"></p>
+      <p id="readsAs" class="note"></p>
+      <label for="readers">Who will read it?</label>
+      <select id="readers"><option value="1">One reader</option><option value="2">2 readers together</option><option value="3">3 readers together</option><option value="4">4 readers together</option><option value="5">5 readers together</option><option value="6">6 readers together</option></select>
+      <label for="sheet">Paper sheet to fill</label>
+      <select id="sheet"><option value="40">Letter paper, 40 boxes</option><option value="50">11x17 paper, 50 boxes</option></select>
+    </div>
+    <div class="card" id="writeKeyCard" hidden>
+      <h2>2. Your key letters</h2>
+      <p id="oneKeyHelp">Take your key page. Start at the first letter that is not crossed out, and type the next <b id="need"></b> letters.</p>
+      <p id="teamKeyHelp" hidden>All <span id="readersCount"></span> readers are needed to read this. You share a different key page with each of them. From each page, type the next <b id="needTeam"></b> letters that are not crossed out. Reader 1 takes the first turn.</p>
+      <label for="writeKey" id="writeKeyLabel">Key letters</label>
+      <textarea id="writeKey" class="mono" rows="3" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></textarea>
+      <p id="writeCount" class="note" role="status"></p>
+      <button id="encode" class="main" disabled>Make the code</button>
+    </div>
+    <div class="card tease">
+      <h2>Preparing for the AI apocalypse?</h2>
+      <p>Good news. You have found a code that no AI can break. All it takes is pencil and paper, dice or a deck of cards, and a few simple rules, followed exactly. Everything you need is cheap, easy to find, and probably in your home already. No bunker required. Just curiosity.</p>
+      <button data-view="why">Why no AI can break it</button>
+    </div>
+  </div>
+  <div class="card" id="writeCross" hidden>
+    <h2>3. Cross out the key letters</h2>
+    <p><b>This is not the code yet.</b> These are the <b id="crossCount"></b> key letters you just used. Cross them out on your <span id="crossWhere">key page</span> and never use them again.</p>
+    <pre class="big struck" id="crossKey"></pre>
+    <button id="crossed" class="main">They are crossed out. Show the code</button>
+  </div>
+  <div class="card" id="writeDone" hidden>
+    <h2>4. The code to send</h2>
+    <pre class="big" id="code"></pre>
+    <div class="row"><button id="share" class="main">Send it</button><button id="copy">Copy it</button></div>
+    <p id="teamSend" hidden><b>Give this to reader 1.</b> Each reader takes a turn in <b>Read</b> and passes the result to the next. The message appears after the last turn.</p>
+    <p class="note">Send only the code. Never send the key letters or the message with it.</p>
+    <details><summary>See how each box was made</summary><div id="writeBoxes" class="boxes"></div><p id="filler" class="note"></p></details>
+  </div>
+  <button class="clear" id="writeClear">Clear and start a new message</button>
+</section>
+
+<section data-page="read" hidden>
+  <div class="card">
+    <h2>1. The code</h2>
+    <label for="how">Who is reading?</label>
+    <select id="how"><option value="one">Only me</option><option value="team">A team, and it is my turn</option></select>
+    <label for="got">Paste or type the code</label>
+    <textarea id="got" class="mono" rows="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></textarea>
+    <p id="gotCount" class="note" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>2. Your key letters</h2>
+    <p>Take your copy of the key page. Start at the first letter that is not crossed out. Keep typing until this page tells you to stop.</p>
+    <label for="readKey">Key letters</label>
+    <textarea id="readKey" class="mono" rows="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></textarea>
+    <p id="readStatus" role="status"></p>
+  </div>
+  <div class="card" id="readDone" hidden>
+    <h2>3. The message</h2>
+    <p class="big" id="plain"></p>
+    <p id="readCross"></p>
+    <pre class="big struck" id="readCrossKey"></pre>
+  </div>
+  <div class="card" id="readPass" hidden>
+    <h2>3. Pass this on</h2>
+    <p>Give these letters to the next reader. They are still secret.</p>
+    <pre class="big" id="passOn"></pre>
+    <p>Cross out the <b id="passCount"></b> key letters you used. Never use them again.</p>
+    <pre class="big struck" id="passCrossKey"></pre>
+    <p class="note">Are you the last reader? Then you should see the message here. Check that nobody missed a turn or went twice, and that every key letter is right.</p>
+  </div>
+  <details class="card" id="readDetails" hidden><summary>See how each box was read</summary><div id="readBoxes" class="boxes"></div></details>
+  <button class="clear" id="readClear">Clear</button>
+</section>
+
+<section data-page="help" hidden>
+  <div class="card" id="install" hidden>
+    <h2>Put this app on your iPhone</h2>
+    <p>It takes a minute, it is free, and you do not need the App Store. Afterwards it works with no internet at all.</p>
+    <ol>
+      <li>Open this page in <b>Safari</b>. If you came here from inside another app, open it in Safari first.</li>
+      <li>Tap the <b>Share</b> button <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>. If you do not see it, tap <b>•••</b> and then <b>Share</b>.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>. If it is missing, look under <b>View More</b> or <b>Edit Actions</b>.</li>
+      <li>If you see <b>Open as Web App</b>, leave it on. Tap <b>Add</b>.</li>
+      <li>Go to your Home Screen and open <b>One-Time Pad</b> while you still have internet. Wait for “Works offline” at the bottom.</li>
+    </ol>
+    <p>That is all. To see for yourself, turn on airplane mode and open it again.</p>
+  </div>
+  <div class="card">
+    <h2>Try it now</h2>
+    <p>Send yourself a secret message. It takes about a minute.</p>
+    <ol>
+      <li>Press <b>Show me an example</b> below. It opens <b>Write</b> and fills in a pretend message and the pretend key <b>PRACTICEKEYLETTERSONLY</b>.</li>
+      <li>Press <b>Make the code</b>.</li>
+      <li>Press <b>They are crossed out. Show the code</b>.</li>
+      <li>Copy the code. It is four rows of letters under “The code to send”.</li>
+      <li>Open <b>Read</b> and paste the code into the first box.</li>
+      <li>Type the pretend key into the second box. You should see MEET AT 7:45 PM.</li>
+    </ol>
+    <button id="example" class="main">Show me an example</button>
+    <p>Then compare it with <a href="pdf/worked-example.pdf" target="_blank" rel="noopener">the same example worked by hand</a>. The first 22 code letters match. The padding differs, because it is random every time.</p>
+  </div>
+  <details class="card more" id="examples">
+    <summary><span class="title">More examples to try</span> <span class="tease">See what else the app can do.</span></summary>
+    <p>Each button fills in a pretend message and enough pretend key letters. Open “See how each box was made” at the end to follow every step. To read a message back, copy its key letters before you make the code.</p>
+    <h3>Words and spaces</h3>
+    <p>“Meet me by the old oak tree”. Each space becomes an X.</p>
+    <button data-example="words">Show words and spaces</button>
+    <h3>Numbers and symbols</h3>
+    <p>“Bus 52 at 9:30, bring $8”. QJ switches to numbers and symbols, and the next X switches back. The comma is left out, because the slider does not have one.</p>
+    <button data-example="numbers">Show numbers and symbols</button>
+    <h3>A real X</h3>
+    <p>“Fix the taxi by six”. An X inside a word is written QJX, so it is not taken for a space.</p>
+    <button data-example="realX">Show a real X</button>
+    <h3>A longer message</h3>
+    <p>This one needs two sheets, so its code has 80 boxes. A stranger learns how many sheets you used, and nothing else.</p>
+    <button data-example="long">Show a longer message</button>
+    <h3>A code made by hand</h3>
+    <p>Somebody with only a slider and a pencil may leave out the spaces, the end signal and the padding. The Read page can still help.</p>
+    <button id="handmadeExample">Read a code made by hand</button>
+    <p class="note">These examples share the same pretend key letters to keep them simple. Real key letters are never used twice. For a message that needs several readers, see “From one person to a whole group” below.</p>
+  </details>
+  <div class="card">
+    <h2>How a one-time pad works</h2>
+    <p>The simplest case is one writer and one reader. Each holds a copy of the same page of random key letters. Each key letter hides one box of your message. If the letters are random, secret and used only once, nobody without the page can work out the message.</p>
+    <p>A used key letter is gone for good, so both copies get the same letters crossed out. Groups can use one-time pads too, as explained below.</p>
+  </div>
+  <div class="card" id="paper">
+    <h2>You do not need this app</h2>
+    <p>Everything here can be done with pencil and paper. The app only saves time.</p>
+    <p><a href="pdf/blank-sheets.pdf" target="_blank" rel="noopener"><b>Blank sheets</b></a> (PDF, 5 pages). Print and copy them as often as you like: a message sheet, a turn sheet for groups, a key page, a code table for anyone without the slider, and how to make key letters with dice or cards.</p>
+    <p><a href="pdf/worked-example.pdf" target="_blank" rel="noopener"><b>The practice example by hand</b></a> (PDF, 6 pages). This is the same MEET AT 7:45 PM message as in “Try it now”, worked out for one, two, three and four people.</p>
+  </div>
+  <div class="card">
+    <h2>It works on its own</h2>
+    <p>Once it is installed, everything happens on your device. It needs no internet, no Wi-Fi and no Bluetooth. Try it: turn on airplane mode, switch off Wi-Fi and Bluetooth, and write a message.</p>
+    <p><b>What it keeps:</b> nothing you type. Messages and key letters are gone when you clear the page or close the app. It cannot know which key letters you used before, so the crossing out on paper is what protects you.</p>
+    <p><b>What it sends:</b> nothing you type. If there is internet, it asks its own website, on GitHub, whether there is a new version. Like any website, GitHub <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">can see your internet address</a> when that happens. It learns nothing about your messages. There is no counter, no tracking and no account, so the author cannot see who uses the app.</p>
+    <p><b>What is up to you:</b> what you copy or send leaves the app. Apple devices that share an account can also <a href="https://support.apple.com/en-us/102430" target="_blank" rel="noopener">share what you copy</a>, so think before you copy a finished message or key letters.</p>
+    <p class="note">Add the app to your Home Screen. If you only visit the page in Safari, your phone may <a href="https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/" target="_blank" rel="noopener">delete the saved copy</a> after seven days of using Safari without opening it.</p>
+  </div>
+  <div class="card" id="shareApp">
+    <h2>Give this app to someone</h2>
+    <p>Show them this square. They point their phone’s camera at it, tap the link, and follow the steps to add the app.</p>
+    <img class="qr" src="icons/qr.svg" alt="QR code for matt-langston.github.io/one-time-pad" width="240" height="240">
+    <p>Or tell them the address:<br><b class="long">matt-langston.github.io/one-time-pad</b></p>
+    <p><a href="pdf/qr-code.pdf" target="_blank" rel="noopener">A page to print</a> (PDF), with the steps for iPhone.</p>
+  </div>
+  <details class="card more" id="installAnywhere">
+    <summary><span class="title">Install it on any phone or computer</span> <span class="tease">Then it opens like any other app, with no internet.</span></summary>
+    <h3>iPhone or iPad</h3>
+    <p>Open the page in Safari. Tap the Share button (it may be behind •••), then <b>Add to Home Screen</b>, then <b>Add</b>.</p>
+    <h3>Android</h3>
+    <p>Open the page in Chrome. Tap <b>⋮</b>, then <b>Add to Home screen</b> or <b>Install app</b>.</p>
+    <h3>Mac</h3>
+    <p>In Safari, open the <b>File</b> menu and choose <b>Add to Dock</b>. In Chrome, click the install icon at the right end of the address bar.</p>
+    <h3>Windows or Linux</h3>
+    <p>In Chrome or Edge, click the install icon at the right end of the address bar.</p>
+    <p><b>On all of them:</b> open the installed app once while you have internet, and wait for “Works offline” at the bottom.</p>
+  </details>
+  <div class="card" id="further">
+    <h2>Want to go further?</h2>
+    <h3>Can an AI break this?</h3>
+    <p>No, not even one the size of the moon. See why, what spies did wrong, and how to tell what is proven from what is only trusted.</p>
+    <button data-view="why">Why no AI can break it</button>
+    <h3>Can you be random?</h3>
+    <p>Most people think so. Type some “random” letters and let the statistics decide. This page is for the citizen scientist.</p>
+    <button data-view="science">Test your own letters</button>
+    <p class="note">Or open any topic below.</p>
+  </div>
+  <details class="card more" id="groups">
+    <summary><span class="title">From one person to a whole group</span> <span class="tease">Send a message that opens only when everyone takes part.</span></summary>
+    <h3>One person</h3>
+    <p>Write to your future self. Keep the key page in one place and the code in another.</p>
+    <h3>Two people</h3>
+    <p>A writer and a reader hold matching key pages. Use a separate page for each direction, so you never both use the same letters.</p>
+    <h3>Three or more, and everyone is needed</h3>
+    <p>The writer shares a <b>different</b> key page with each reader, and hides the message under all of them. Each reader takes a turn and passes the result on. After the last turn the message appears. If even one reader is missing, the others learn nothing, however clever they are. Choose “readers together” on the Write page.</p>
+    <p class="note">Every reader uses a whole sheet of key letters, because only the last one can see where the message ends.</p>
+    <h3>Three or more, and each reads alone</h3>
+    <p>Write the message once for each person, using the key page you share with that person. Losing one page does not harm the others’ pages.</p>
+    <h3>Groups inside groups</h3>
+    <p>Choose any readers you like for each message. People outside that smaller group learn nothing, because their key pages were not used. A rule such as “any three of these five” is different. You would have to make a separate message for every possible three, or use another method such as <a href="https://en.wikipedia.org/wiki/Shamir%27s_secret_sharing" target="_blank" rel="noopener">Shamir’s secret sharing</a>.</p>
+    <h3>It runs on trust</h3>
+    <p>The mathematics keeps strangers out. It cannot choose your friends. The writer knows the message and holds every key page. The last reader sees the message first and must share it honestly. Anyone who takes a turn carelessly can spoil it for all. So find people you trust, and be someone they can trust.</p>
+    <h3>Try it with three people</h3>
+    <p>One writer and two readers, with a different pretend key for each reader:</p>
+    <ol>
+      <li>Press <b>Show me a team example</b>, make the code, and copy it.</li>
+      <li>Open <b>Read</b>, choose <b>A team, and it is my turn</b>, and paste the code.</li>
+      <li>Reader 1 types <b class="long">PRACTICEKEYFORPERSONONEDONOTUSEITFORREAL</b> and copies the letters to pass on.</li>
+      <li>Reader 2 presses <b>Clear</b>, chooses the team again, pastes those letters and types <b class="long">THISISAPRETENDKEYFORPERSONTWOONLYFORPLAY</b>. The message appears.</li>
+    </ol>
+    <button id="teamExample">Show me a team example</button>
+  </details>
+  <details class="card more" id="random">
+    <summary><span class="title">What random means</span> <span class="tease">And why people are so bad at it.</span></summary>
+    <p><b>Random letters are picked by chance, never by a person.</b> Dice and shuffled cards work well. Each letter must be equally likely every time, and the letters before it must give no hint. Letters you think up are not random, even if they look it.</p>
+    <h3>Why people are bad at it</h3>
+    <p>When we try to look random, we follow habits. We avoid repeats and switch around too much, because a run of the same thing feels wrong. A codebreaker can use habits like these.</p>
+    <ul>
+      <li><b>Made-up coin tosses.</b> People asked to invent them usually switch between heads and tails about 6 times in 10. A real coin switches 5 times in 10. (<a href="https://labs.la.utexas.edu/gilden/files/2016/04/falk.pdf" target="_blank" rel="noopener">Falk and Konold, 1997</a>)</li>
+      <li><b>Enigma operators.</b> Some used their own initials or a girlfriend’s for settings, although it was not allowed. British codebreakers <a href="https://www.pbs.org/wgbh/nova/decoding/mind2.html" target="_blank" rel="noopener">learned to look for them</a>. Others picked <a href="https://www.codesandciphers.org.uk/anoraks/vulns.htm" target="_blank" rel="noopener">ASD from the keyboard, XYZ or BBB</a>.</li>
+      <li><b>A hand-typed one-time pad.</b> In his book The Codebreakers, David Kahn describes a pad that seems to have been typed by a person. Its digits switched groups far too often, as if the typist kept changing hands. (<a href="https://www.johndcook.com/blog/2023/12/29/randomize-then-humanize/" target="_blank" rel="noopener">quoted by John D. Cook</a>)</li>
+    </ul>
+    <p><b>Try it.</b> Quickly write 40 “random” letters and count the doubles, such as TT. Truly random letters have one or two on average.</p>
+    <button data-view="science">Test your own letters</button>
+    <p class="note">This page is for the citizen scientist, with the statistics.</p>
+    <p class="note">The blank sheets above include a page for making key letters with dice or cards. This app never makes key letters for you.</p>
+  </details>
+  <details class="card more" id="rules">
+    <summary><span class="title">The rules this app follows</span> <span class="tease">Learn these and you can do it all by hand.</span></summary>
+    <p>You can do all of this by hand with the Enigma Slide Cipher, the wooden slider described on this page. The app gives the same answer. This set of rules is not in the slider's instructions, so everyone needs to know it.</p>
+    <h3>First, write the message using letters only</h3>
+    <ol>
+      <li><b>X is a space.</b></li>
+      <li><b>QJ means look down.</b> Until the next X, read the symbol below each letter. 7:45 is written QJ OYHK X.</li>
+      <li><b>X NNNN is the end.</b> The reader stops there.</li>
+    </ol>
+    <p>These are the slider's two fixed rows, with each symbol below its letter:</p>
+    <pre class="big" id="rows"></pre>
+    <p>MEET AT 7:45 PM becomes 22 letters, end signal included. Each one is coded with its own key letter:</p>
+    <pre class="big">MEETX ATXQJ
+OYHKX PMXNN
+NN</pre>
+    <h3>Then add padding to hide the length</h3>
+    <p>A one-time pad hides what a message says, but not how long it is. A very short code could give away a short answer, such as YES or NO. So random letters are added after the end until the code fills a whole sheet of 40 or 50 boxes. These extra letters are called padding.</p>
+    <pre class="big" id="padded">WMDQD RQSFE
+PMCQD KUEYZ
+BO<span class="padding">SZJ TNUIC
+VTMZQ PNAEX</span></pre>
+    <p class="note">The 22 dark letters are the coded message. The 18 underlined letters are padding.</p>
+    <p><b>Padding is not part of the message or the key.</b> It is written straight into the code without using the slider or any key letters. The reader stops at X NNNN, ignores the padding, and crosses out only the key letters used up to there.</p>
+  </details>
+  <details class="card more" id="credits">
+    <summary><span class="title">Where these rules come from</span> <span class="tease">A banker, Enigma operators and teleprinters.</span></summary>
+    <p>Some are borrowed and some were made up for this project.</p>
+    <dl>
+      <dt>The one-time pad <span>borrowed</span></dt>
+      <dd><a href="https://spectrum.ieee.org/tech-talk/telecom/security/how-a-california-banker-received-credit-for-his-unbreakable-cryptography-130-years-later" target="_blank" rel="noopener">Frank Miller</a>, a California banker, described it in 1882. <a href="https://ciphermachinesandcryptology.com/en/onetimepad.htm" target="_blank" rel="noopener">Gilbert Vernam and Joseph Mauborgne</a> developed it for teleprinters from 1917. Claude Shannon published the <a href="https://www.eecs.yorku.ca/~roumani/book/repo/files/Shannon1949.txt" target="_blank" rel="noopener">mathematical proof</a> of its secrecy in 1949.</dd>
+      <dt>X for a space <span>borrowed</span></dt>
+      <dd>Early German Enigma messages often began <a href="https://www.codesandciphers.org.uk/anoraks/vulns.htm" target="_blank" rel="noopener">ANX</a>, which is “an”, the German for “to”, and an X for the space. In many Enigma messages <a href="https://ciphermachinesandcryptology.com/en/enigmaproc.htm" target="_blank" rel="noopener">X was a full stop</a> instead.</dd>
+      <dt>QJ for numbers and symbols <span>borrowed idea, our letters</span></dt>
+      <dd>Dirk Rijmenants describes one-time pads where a rare group of letters, <a href="https://ciphermachinesandcryptology.com/en/onetimepad.htm" target="_blank" rel="noopener">XXF</a>, switches to numbers. We needed a signal without X, because X is already the space. We chose QJ because it almost never appears in English: about once in a million letter pairs of web text, by <a href="https://norvig.com/ngrams/" target="_blank" rel="noopener">Peter Norvig's counts</a>. Without a signal like this, symbols would show up as symbols in the code and give away where the numbers are.</dd>
+      <dt>NNNN for the end <span>borrowed</span></dt>
+      <dd>Military teleprinter networks ended each message with <a href="https://navy-radio.virhistory.com/manuals/acp/acp127g.pdf" target="_blank" rel="noopener">NNNN</a>. The X in front is ours. It keeps a last word like SEVEN from running into the Ns.</dd>
+      <dt>Padding <span>borrowed idea, our sheet size</span></dt>
+      <dd><a href="https://en.wikipedia.org/wiki/Padding_(cryptography)" target="_blank" rel="noopener">Hiding the length with extra letters</a> is a long-standing practice. Filling a whole paper sheet is our choice, so a stranger learns only how many sheets were used.</dd>
+      <dt>QJX for a real X <span>made up here</span></dt>
+      <dd>The app writes the X in BOX as QJX, so it is not mistaken for a space. By hand, a plain X is fine, because a person can tell.</dd>
+    </dl>
+  </details>
+  <div class="card">
+    <h2>The slider behind this app</h2>
+    <p>This app is inspired by and based on the <a href="https://www.creativecrafthouse.com/products/enigma-slide-cipher-linear-encryption-tool" target="_blank" rel="noopener">Enigma Slide Cipher</a>, a wooden slide cipher made by <a href="https://www.creativecrafthouse.com" target="_blank" rel="noopener">Creative Crafthouse</a>, a small family business in Hudson, Florida. It was designed by Dave Janelle. The app uses the same rows of letters and symbols, so you can work every step on the real slider.</p>
+    <p>Matt Langston, who made this app, bought it because it is a lovely thing: cherry and maple, very well made, and clearly crafted with care. It is the kind of piece a family keeps and hands down. It is also a fine way to learn, because you can see and feel each letter move. Engraved ones went to the family as gifts.</p>
+    <h3>Is it an Enigma machine?</h3>
+    <p>No, and it is not meant to be a copy of one. The name calls to mind the world of secret codes, and it suits a cipher you can hold. The wartime <a href="https://www.pbs.org/wgbh/nova/article/how-enigma-works" target="_blank" rel="noopener">Enigma</a> was an electrical machine with a keyboard, lamps and wheels that turned with every key press. The slider has a different family tree. Its maker credits the Lawrence Secret Code-Maker, a wooden slide rule cipher first sold in 1939.</p>
+    <p>There is a nice twist. Codebreakers broke the Enigma machine. A message made on this simple slider with a true one-time pad cannot be broken.</p>
+    <p class="note">This is an independent project. Creative Crafthouse did not make it and is not responsible for it.</p>
+  </div>
+</section>
+
+<section data-page="science" hidden>
+  <div class="card">
+    <h2>For the citizen scientist</h2>
+    <p>Do not take our word that people are bad at being random. Test yourself. If you know what a Gaussian is, you have all the background you need.</p>
+    <ol>
+      <li>Type at least 130 letters that look random to you. Go quickly, and do not look back. 200 is better.</li>
+      <li>Read the results below.</li>
+      <li>Make a second set with dice or cards, using the last page of the <a href="pdf/blank-sheets.pdf" target="_blank" rel="noopener">blank sheets</a>, and compare.</li>
+    </ol>
+    <p class="warn">Never use these letters as a key, and never type a real key page here.</p>
+  </div>
+  <div class="card">
+    <h2>Your letters</h2>
+    <label for="sample">Letters to test</label>
+    <textarea id="sample" class="mono" rows="5" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></textarea>
+    <p id="sampleCount" class="note" role="status"></p>
+    <p>Or compare with:</p>
+    <div class="row"><button id="sampleFair">200 random letters</button><button id="sampleAlphabet">The alphabet, 8 times</button></div>
+    <div class="row"><button id="sampleEnglish">Plain English</button><button id="sampleCoded">The same English, coded</button></div>
+    <button id="sampleClear">Clear</button>
+  </div>
+  <div class="card" id="results" hidden>
+    <h2>Test 1: is every letter equally common?</h2>
+    <div id="histogram"></div>
+    <p id="chiResult"></p>
+    <p id="chiVerdict"></p>
+    <h2>Test 2: are there enough doubles?</h2>
+    <p id="doubleResult"></p>
+    <p id="doubleVerdict"></p>
+    <details><summary>See the counts as a table</summary><div id="countTable" class="boxes"></div></details>
+  </div>
+  <div class="card">
+    <h2>How the tests work</h2>
+    <h3>Counting letters: chi-squared</h3>
+    <p>With N fair letters you expect E = N/26 of each. The count O of each letter scatters around E by about √E, and is close to Gaussian when E is not too small. Add up (O − E)²/E over all 26 letters. That sum is chi-squared. The counts must add up to N, so there are 25 degrees of freedom, and a fair set gives about 25, give or take 7.</p>
+    <p>Fit a flat line, not a Gaussian: fair letters have a flat distribution. The Gaussian appears in the scatter of the counts around the line. A common rule of thumb asks for E of at least 5, which is why this page waits for 130 letters. (<a href="https://itl.nist.gov/div898/handbook/eda/section3/eda35f.htm" target="_blank" rel="noopener">NIST on the chi-squared test</a>, <a href="https://itl.nist.gov/div898/handbook/eda/section3/eda3674.htm" target="_blank" rel="noopener">table of critical values</a>)</p>
+    <p>Both ends matter. A very large value means some letters are favored. A very small one means the counts are too even, as if someone were keeping score.</p>
+    <h3>Counting doubles</h3>
+    <p>For fair letters, the chance that a letter equals the one before it is 1 in 26. In 200 letters expect 7.7 doubles, give or take 2.7. Writing none at all happens by luck only about once in 2,500 tries. This page uses the exact binomial distribution.</p>
+    <h3>Why one test is not enough</h3>
+    <p>Press <b>The alphabet, 8 times</b>. Its histogram is perfectly flat, yet anyone can guess the next letter. The histogram is blind to correlations between neighbors, and the doubles test sees one kind of them. A codebreaker would try many more.</p>
+    <h3>What a pass means</h3>
+    <p>A pass means only that these two tests found nothing odd. It does not prove the letters are random. In NIST’s words, “no set of statistical tests can absolutely certify a generator”. (<a href="https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-22.pdf" target="_blank" rel="noopener">NIST SP 800-22</a>) What earns your trust is how the letters were made.</p>
+    <p>A fail can also be luck. Results are marked as odd when chance alone would give one that extreme less than 1 time in 100. There are four ways to be odd here, so a few fair sets in every hundred will be marked. Test again with new letters.</p>
+    <p><b>Never throw away a fair key page because it looks odd.</b> Choosing the pages that look right puts a person back in charge, and that is the habit you are trying to escape.</p>
+  </div>
+  <div class="card">
+    <h2>English is not random</h2>
+    <p>Press <b>Plain English</b> above. It loads the opening of Moby-Dick. Now press <b>The same English, coded</b>. The app codes it with fresh random key letters, and the shape disappears.</p>
+    <p>Count the letters in almost any long English text and E comes first, at about 12 or 13 in every 100, then T. Peter Norvig counted <a href="https://norvig.com/mayzner.html" target="_blank" rel="noopener">3.5 trillion letters</a> in Google Books and found E at 12.5% and Z at 0.1%. A code that swaps each letter for a fixed other letter keeps this shape. That is how such codes are broken, and <a href="https://www.historyofinformation.com/detail.php?entryid=3605" target="_blank" rel="noopener">al-Kindi</a> described the method in the ninth century. A one-time pad leaves no shape behind.</p>
+    <h3>Nearly the same, but not exactly</h3>
+    <p>Each writer and subject has <a href="https://en.wikipedia.org/wiki/Letter_frequency" target="_blank" rel="noopener">slightly different counts</a>. We counted 18 classic books and collections. E came first and T second in every one, but E ranged from 12.0% to 13.7%. Even two novels by Jane Austen, Emma and Persuasion, differ by far more than luck allows: chi-squared is about 620, where luck gives about 25. There is always an exception, too. The novel <a href="https://nbviewer.jupyter.org/github/Prooffreader/word_list_tools/blob/master/gadsby/gadsby_letter_frequency_analysis.ipynb" target="_blank" rel="noopener">Gadsby</a> was written without the letter E.</p>
+    <h3>How much text is enough?</h3>
+    <p>We took random passages from Moby-Dick. E was the most common letter in 73% of passages of 200 letters, 97% of passages of 1,000, and all we tried of 5,000. That is statistical error at work. The choice of book is a systematic error: reading more of Moby-Dick only tells you more about Moby-Dick.</p>
+    <p class="note">One more trap. Neighboring letters in English are correlated, so the simple √N error is too small for long passages. For 20,000 letters, the real scatter in E was about one and a half times larger.</p>
+  </div>
+  <div class="card">
+    <h2>Statistical and systematic errors</h2>
+    <p><b>Statistical error</b> is the scatter of luck. It shrinks as you collect more: the relative error on each letter’s count is about √(26/N). That is 36% for 200 letters, and still 10% for 2,600.</p>
+    <p><b>Systematic error</b> comes from how you measure, and more data does not shrink it. A chipped die, a lazy shuffle, or a person who avoids repeats is wrong in the same way every time. More data only lets you see it more clearly.</p>
+    <p>So a small test can miss a real flaw. Try it: roll one die 600 times and count each face. You expect 100 of each, give or take 9. How large would a bias have to be before you noticed?</p>
+    <h3>More to explore</h3>
+    <ul>
+      <li>Ask five friends for 200 letters each. Do they share the same favorites?</li>
+      <li>Count how often a letter is followed by its neighbor in the alphabet or on the keyboard. What would chance give?</li>
+      <li>Shuffle a deck only once between draws. Can you find the correlation?</li>
+      <li>Read <a href="https://labs.la.utexas.edu/gilden/files/2016/04/falk.pdf" target="_blank" rel="noopener">Falk and Konold</a> on how people judge and invent randomness.</li>
+    </ul>
+  </div>
+  <button class="clear" data-view="help">Back to Help</button>
+</section>
+
+<section data-page="why" hidden>
+  <div class="card">
+    <h2>Preparing for the AI apocalypse</h2>
+    <p>People feel many things about AI: hope, fear, uncertainty, and sometimes despair. It is hard to tell what is real from what is not, and what is accurate from what only sounds accurate. In the news, AI is finding weaknesses in the codes that protect the internet. It is fair to wonder what is still safe, and what is still true. Here is one small, hopeful answer.</p>
+    <p><b>The one-time pad is a code that no AI can break.</b> Not this year’s AI, not next year’s, and not one the size of the moon. It is more than 100 years old, it works on paper, and its secrecy is a mathematical proof.</p>
+    <p>There is one catch. You must follow the rules exactly. They are simple, but they are not optional:</p>
+    <ol>
+      <li><b>Random.</b> Dice or cards choose the key letters, never a person.</li>
+      <li><b>Secret.</b> Only the people the message is between ever see the key pages.</li>
+      <li><b>Once.</b> Use each key letter one time, then cross it out for good.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Why a smarter AI does not help</h2>
+    <p>Most codes are puzzles. With enough computing power, a puzzle can be solved. A one-time pad is not a puzzle, because the code fits every possible message equally well.</p>
+    <p>Take the code WMDQD. All three of these are correct:</p>
+    <pre class="big" id="fits">Key PRACT gives MEETX
+Key KRHUK gives HELLO
+Key SVVIW gives PIZZA</pre>
+    <p>When the key is random, each of those keys is as likely as the others. An AI could list every five-letter message there is, but nothing in the code says which one is real. AI is very good at finding patterns. Here there is no pattern to find.</p>
+    <p>It works for groups too. A message can be made so that several people must each take a turn before anyone can read it. That takes cooperation and trust, and no AI can supply those for you.</p>
+    <p class="note">The proof protects the code, not your kitchen table. Anyone, or anything, that sees your key page, your screen or your message can read it.</p>
+  </div>
+  <div class="card">
+    <h2>What is proven, and what is trusted</h2>
+    <p>The threat to other codes is real, and worth taking seriously. In December 2026, <a href="https://www.anthropic.com/news/joint-statement-cryptography" target="_blank" rel="noopener">Anthropic and OpenAI said</a> their unreleased AI models had found weaknesses in the mathematics behind some of the cryptography that protects the internet. They did not say which. <a href="https://www.sciencenews.org/article/ai-internet-security-encryption-data" target="_blank" rel="noopener">News reports</a> point to elliptic curves. US agencies <a href="https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662453/" target="_blank" rel="noopener">said</a> there was no immediate and widespread threat, and urged a faster move to newer codes.</p>
+    <p>It helps to know that there are two kinds of confidence.</p>
+    <h3>Trusted</h3>
+    <p>RSA, elliptic curves and the newer post-quantum codes protect banks, phones and websites. Nobody has proven that they cannot be broken. We trust them because people have attacked them in public, for years, and they held. The post-quantum codes came through <a href="https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards" target="_blank" rel="noopener">an open competition</a>, and it did its job: one late candidate, SIKE, <a href="https://cacm.acm.org/news/nist-post-quantum-cryptography-candidate-cracked" target="_blank" rel="noopener">was broken in about an hour</a> on one core of an ordinary computer chip, before anyone relied on it as a standard.</p>
+    <p>That is good evidence. It is not proof. As far as the public record shows, RSA at the sizes used today has not been broken, and <a href="https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security" target="_blank" rel="noopener">NIST remains confident</a> in its post-quantum standards. Nobody knows what a smarter AI, or a smarter person, will find next.</p>
+    <h3>Proven</h3>
+    <p>The one-time pad is different. Its secrecy does not depend on nobody being clever enough. It follows from the mathematics, as long as the three rules are kept. A smarter AI cannot undo a proof.</p>
+    <p>No bank will switch to one-time pads. Sharing that many secret key pages would be hopeless, and this page is not security advice. The point is to know the difference between what is true and what we have good reason to trust.</p>
+    <p class="note">The news on this card was checked on December 25, 2026. It is changing quickly.</p>
+  </div>
+  <div class="card">
+    <h2>What happens when people break the rules</h2>
+    <h3>Key pages used twice: Soviet spies</h3>
+    <p>During the Second World War, the makers of the Soviet pads were under pressure and printed about 35,000 pages of duplicate key. American codebreakers noticed. They read at least part of about 3,000 messages, which helped identify Klaus Fuchs and Julius Rosenberg, who passed atomic secrets to the Soviets. (<a href="https://media.defense.gov/2021/Jun/29/2002752012/-1/-1/0/VENONA_AN_OVERVIEW.PDF" target="_blank" rel="noopener">NSA history of VENONA</a>)</p>
+    <h3>Letters that were not random: German diplomats</h3>
+    <p>The German Foreign Office made its pads with a machine, and the machine had a pattern. US Army codebreakers worked it out and read the messages. (<a href="https://www.cs.columbia.edu/~smb/doc/Cryptanalysis_of_GEE.pdf" target="_blank" rel="noopener">the codebreakers’ report</a>, <a href="https://en.wikipedia.org/wiki/One-time_pad" target="_blank" rel="noopener">a short summary</a>)</p>
+    <h3>One lazy resend: the Lorenz machine</h3>
+    <p>This was a cipher machine and not a one-time pad, but the mistake is the same. On 30 August 1941 a German operator sent a long message again with the same settings, and shortened some words to save effort. From that one slip, British codebreakers worked out how the machine was built. They did not see a real one until after the war. (<a href="https://codesandciphers.org.uk/lorenz/fish.htm" target="_blank" rel="noopener">Tony Sale’s account</a>, <a href="https://tnmoc.org/tunny-heath-robinson" target="_blank" rel="noopener">National Museum of Computing</a>)</p>
+    <p><b>Nobody broke the mathematics. People broke the rules.</b></p>
+  </div>
+  <div class="card">
+    <h2>Thank you, Claude Shannon</h2>
+    <p>Claude Shannon published the proof in <a href="https://www.eecs.yorku.ca/~roumani/book/repo/files/Shannon1949.txt" target="_blank" rel="noopener">1949</a>. He asked how safe a code could be against an enemy with unlimited time and manpower. For a one-time pad the answer is perfectly safe.</p>
+    <p>A year earlier he had founded information theory, the mathematics of how much a message really tells you, in <a href="https://people.csail.mit.edu/dmoshkov/courses/codes/shannon1948.pdf" target="_blank" rel="noopener">one remarkable paper</a>. In it he also made English-looking text by choosing each letter or word from what usually follows the one before. Today’s chatbots also write by predicting what comes next, on a vastly larger scale. The same person helps explain both the AI and the code it cannot break.</p>
+  </div>
+  <div class="card">
+    <h2>The best investment is learning</h2>
+    <p>There is good reason to hope. Science and engineering are not dead. Understanding the fundamentals matters more than ever, and it is the best investment you can make in your life. It takes time, and everybody has to put in the hours.</p>
+    <p>There is a lot of information out there. Some is true, some is false, and some is partly true. Make finding the truth your North Star. Use AI if it helps you, but do not trust its answers without knowing what goes on behind the scenes.</p>
+    <p>People made the codes we rely on, and AI now speeds up both the making and the breaking. That is an incredible opportunity for anyone who stays in the driver’s seat. You cannot steer if you hand over the understanding too. People have good tools for checking what is true. A unit test checks that a program gives the right answer in the cases you thought of. A proof checker such as <a href="https://lean-lang.org/" target="_blank" rel="noopener">Lean</a> checks every step of a proof. But a person still has to ask the right question, and know what the answer means.</p>
+    <p>Start with this page. Matt used Claude Code, an AI, to build this app, and uses it very often. It is a powerful tool, and that is exactly why you must check its work, and why you need the fundamentals to do it. So do not take this app’s word for anything. <a href="pdf/worked-example.pdf" target="_blank" rel="noopener">Work the example by hand</a>, follow the links, and check.</p>
+    <button data-view="science">Test randomness yourself</button>
+    <h3>Good places to start</h3>
+    <ul>
+      <li><a href="https://www.khanacademy.org/computing/computer-science/cryptography" target="_blank" rel="noopener">Khan Academy: cryptography</a>, for beginners.</li>
+      <li><a href="https://karpathy.ai/zero-to-hero.html" target="_blank" rel="noopener">Neural Networks: Zero to Hero</a> by Andrej Karpathy. Build a language model from scratch and see that it is not magic. You need some Python and basic calculus.</li>
+      <li>Shannon’s two papers above. They are hard in places, and worth it.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Who created this app, and why?</h2>
+    <p>Matt Langston is a particle physicist who became a software engineer.</p>
+    <button data-view="about">About the author</button>
+  </div>
+  <button class="clear" data-view="write">Write a message</button>
+</section>
+
+<section data-page="about" hidden>
+  <div class="card">
+    <h2>About the author</h2>
+    <p>Matt Langston is a scientific and research software engineer at Apple, with a PhD in experimental quantum physics, the branch known as particle physics or high energy physics. The research was on the <a href="https://www-sld.slac.stanford.edu/sldwww/sld.html" target="_blank" rel="noopener">SLAC Large Detector</a> (SLD) at the <a href="https://www-sldnt.slac.stanford.edu/alr/slc.htm" target="_blank" rel="noopener">Stanford Linear Collider</a> (SLC), part of the <a href="https://www6.slac.stanford.edu/about/about-our-name" target="_blank" rel="noopener">Stanford Linear Accelerator Center</a> (SLAC).</p>
+    <p>The team ran simulations on computers, but Matt’s mentors said not to use AI. That meant working with a calculator, pencil and paper, and learning what statistical and systematic errors are and why the difference matters. Matt is better for it. Quantum mechanics is the same whether it describes a particle collision or a quantum computer, and that is what makes the fundamentals worth learning.</p>
+    <p>At home, Matt builds language models from scratch with a text editor and a compiler, to understand them all the way down. Andrej Karpathy’s videos were the start of that.</p>
+    <p class="note">This is a personal project. Matt does not represent Apple, and nothing here speaks for the company.</p>
+  </div>
+  <div class="card">
+    <h2>Who created this app, and why?</h2>
+    <p>Matt Langston did. The app is inspired by and based on the <a href="https://www.creativecrafthouse.com/products/enigma-slide-cipher-linear-encryption-tool" target="_blank" rel="noopener">Enigma Slide Cipher</a>, a wooden slide cipher made by <a href="https://www.creativecrafthouse.com" target="_blank" rel="noopener">Creative Crafthouse</a>, a small family business in Hudson, Florida. Matt gave engraved ones to family, as a gift that was special, easy to use, and taught them something. The app goes with the slider, and it had to work even when the internet does not.</p>
+    <p>Matt built it with Claude Code, an AI. The rules, the credits and the reasons are in <b>Help</b>.</p>
+    <button data-view="help">Open Help</button>
+  </div>
+</section>
+
+</main>
+<footer>
+  <p><span id="version"></span> <span id="offline" role="status"></span></p>
+  <button class="link" data-view="about">About the author</button>
+</footer>
+<script src="version.js"></script>
+<script src="js/core.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/write.js"></script>
+<script src="js/read.js"></script>
+<script src="js/help.js"></script>
+<script src="js/histogram.js"></script>
+<script src="js/science.js"></script>
+<script src="js/offline.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

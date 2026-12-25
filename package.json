@@ -1,0 +1,32 @@
+{
+  "name": "one-time-pad",
+  "version": "1.0.0",
+  "description": "Write and read one-time pad messages with a paper key page. Works offline.",
+  "homepage": "https://matt-langston.github.io/one-time-pad/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matt-langston/one-time-pad.git"
+  },
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:browser": "playwright test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=95 test/*.test.js",
+    "coverage:browser": "node e2e/support/coverage-report.js",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.63.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
+  }
+}

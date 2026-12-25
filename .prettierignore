@@ -1,0 +1,4 @@
+index.html
+*.md
+package-lock.json
+private/
